@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OAuth GPT Chat</title>
+    <style>
+      :root {
+        --bg-1: #0e1718;
+        --bg-2: #132a2d;
+        --panel: #f8f4e8;
+        --ink: #1b2b2e;
+        --muted: #5d6a6d;
+        --accent: #007f77;
+        --accent-2: #0fb7ab;
+        --danger: #b23434;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "IBM Plex Sans", "Pretendard", "Noto Sans KR", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 10% 10%, #2b4d50 0%, transparent 35%),
+          radial-gradient(circle at 90% 80%, #1b3b43 0%, transparent 30%),
+          linear-gradient(145deg, var(--bg-1), var(--bg-2));
+        display: flex;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .app {
+        width: 100%;
+        max-width: 960px;
+        background: var(--panel);
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+      }
+
+      .top {
+        padding: 20px;
+        background: linear-gradient(120deg, #102f34 0%, #1b5057 100%);
+        color: #ecfff8;
+      }
+
+      .title {
+        margin: 0 0 8px;
+        font-size: 1.4rem;
+        letter-spacing: 0.01em;
+      }
+
+      .status {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        font-size: 0.95rem;
+      }
+
+      .badge {
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-weight: 600;
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 10px;
+        padding: 18px 20px;
+        border-bottom: 1px solid #e3ded2;
+      }
+
+      select,
+      button,
+      textarea {
+        font: inherit;
+      }
+
+      select {
+        width: 100%;
+        border: 1px solid #cfd8d0;
+        border-radius: 10px;
+        padding: 10px;
+        background: #fff;
+      }
+
+      button {
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        color: white;
+        cursor: pointer;
+        font-weight: 600;
+        transition: transform 0.15s ease;
+      }
+
+      button:hover {
+        transform: translateY(-1px);
+      }
+
+      .connect {
+        background: linear-gradient(120deg, var(--accent), var(--accent-2));
+      }
+
+      .refresh {
+        background: #405b5f;
+      }
+
+      .chat {
+        height: 52vh;
+        overflow-y: auto;
+        padding: 18px 20px;
+        background: #fcfaf4;
+      }
+
+      .bubble {
+        max-width: 80%;
+        margin-bottom: 12px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+
+      .user {
+        margin-left: auto;
+        background: #ddf4ef;
+      }
+
+      .assistant {
+        background: #f1eee3;
+      }
+
+      .composer {
+        border-top: 1px solid #e3ded2;
+        padding: 16px 20px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+      }
+
+      textarea {
+        width: 100%;
+        resize: none;
+        border: 1px solid #cfd8d0;
+        border-radius: 10px;
+        padding: 12px;
+        min-height: 58px;
+      }
+
+      .send {
+        background: #1d7a73;
+        padding-inline: 20px;
+      }
+
+      .error {
+        color: var(--danger);
+        font-size: 0.9rem;
+      }
+
+      @media (max-width: 720px) {
+        .controls {
+          grid-template-columns: 1fr;
+        }
+
+        .composer {
+          grid-template-columns: 1fr;
+        }
+
+        .chat {
+          height: 48vh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <section class="top">
+        <h1 class="title">GPT OAuth Web Chat</h1>
+        <div class="status">
+          <span id="status-badge" class="badge">상태 확인 중...</span>
+          <span id="status-text">OpenAI OAuth 연결 필요</span>
+        </div>
+      </section>
+
+      <section class="controls">
+        <select id="model">
+          <option value="gpt-5.2-codex">gpt-5.2-codex</option>
+          <option value="gpt-5.2">gpt-5.2</option>
+          <option value="gpt-5.3-codex">gpt-5.3-codex</option>
+          <option value="gpt-5.1-codex">gpt-5.1-codex</option>
+          <option value="gpt-5.1-codex-max">gpt-5.1-codex-max</option>
+        </select>
+        <button id="connect" class="connect">GPT 연결</button>
+        <button id="refresh" class="refresh">상태 새로고침</button>
+      </section>
+
+      <section id="chat" class="chat">
+        <div class="bubble assistant">연결 후 모델 선택하고 대화를 시작하세요.</div>
+      </section>
+
+      <section class="composer">
+        <textarea id="message" placeholder="메시지를 입력하세요..."></textarea>
+        <button id="send" class="send">전송</button>
+      </section>
+      <div id="error" class="error" style="padding: 0 20px 18px"></div>
+    </main>
+
+    <script>
+      const statusBadge = document.getElementById("status-badge");
+      const statusText = document.getElementById("status-text");
+      const connectBtn = document.getElementById("connect");
+      const refreshBtn = document.getElementById("refresh");
+      const sendBtn = document.getElementById("send");
+      const chatEl = document.getElementById("chat");
+      const msgEl = document.getElementById("message");
+      const modelEl = document.getElementById("model");
+      const errorEl = document.getElementById("error");
+      let isComposing = false;
+      let sending = false;
+
+      function setStatus(status, text) {
+        statusBadge.textContent = status;
+        statusText.textContent = text;
+      }
+
+      function appendBubble(role, text) {
+        const div = document.createElement("div");
+        div.className = `bubble ${role}`;
+        div.textContent = text;
+        chatEl.appendChild(div);
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+
+      async function refreshStatus() {
+        errorEl.textContent = "";
+        const res = await fetch("/api/auth/status");
+        const data = await res.json();
+
+        if (data.status === "connected") {
+          setStatus("연결완료", "OAuth 연결됨. 바로 대화 가능");
+          return;
+        }
+        if (data.status === "pending") {
+          setStatus("연결중", "브라우저 인증 진행 중");
+          return;
+        }
+        if (data.status === "error") {
+          setStatus("오류", "인증 오류가 발생함");
+          if (data.error) errorEl.textContent = data.error;
+          return;
+        }
+        setStatus("미연결", "GPT 연결 버튼을 눌러 OAuth 인증 시작");
+      }
+
+      connectBtn.addEventListener("click", async () => {
+        errorEl.textContent = "";
+        try {
+          const res = await fetch("/api/auth/start", { method: "POST" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "OAuth start failed");
+
+          window.open(data.authorizeUrl, "oauth", "width=560,height=760");
+          setStatus("연결중", "OpenAI 로그인 창에서 인증하세요");
+
+          const timer = setInterval(async () => {
+            await refreshStatus();
+            if (statusBadge.textContent === "연결완료" || statusBadge.textContent === "오류") {
+              clearInterval(timer);
+            }
+          }, 1500);
+        } catch (error) {
+          errorEl.textContent = error.message || "연결 실패";
+        }
+      });
+
+      refreshBtn.addEventListener("click", refreshStatus);
+
+      async function sendMessage() {
+        if (sending) return;
+        const message = msgEl.value.trim();
+        if (!message) return;
+        errorEl.textContent = "";
+
+        appendBubble("user", message);
+        msgEl.value = "";
+        sending = true;
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: modelEl.value,
+              message,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "chat failed");
+          appendBubble("assistant", data.reply);
+        } catch (error) {
+          appendBubble("assistant", "요청 실패. OAuth 연결 상태를 확인하세요.");
+          errorEl.textContent = error.message || "전송 실패";
+        } finally {
+          sending = false;
+        }
+      }
+
+      sendBtn.addEventListener("click", sendMessage);
+
+      msgEl.addEventListener("compositionstart", () => {
+        isComposing = true;
+      });
+
+      msgEl.addEventListener("compositionend", () => {
+        setTimeout(() => {
+          isComposing = false;
+        }, 0);
+      });
+
+      msgEl.addEventListener("keydown", (event) => {
+        if (isComposing || event.isComposing || event.keyCode === 229) {
+          return;
+        }
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+
+      refreshStatus();
+    </script>
+  </body>
+</html>
